@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same ticket, seven models: a small coding-agent benchmark · Adam Bozsoki</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff;
+    --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --series-cloud: #257de0; --series-local: #f47230;
+    --good: #006c10; --bad: #c4302f;
+    --code-bg: #f3f3f3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series-cloud: #338ced; --series-local: #e76624;
+      --good: #53c556; --bad: #eb6263;
+      --code-bg: #222222;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-cloud: #338ced; --series-local: #e76624;
+    --good: #53c556; --bad: #eb6263;
+    --code-bg: #222222;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+  header { display: flex; justify-content: space-between; gap: 16px; align-items: start; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; font-weight: 650; }
+  h2 { font-size: 21px; margin: 48px 0 12px; font-weight: 650; }
+  h3 { font-size: 16px; margin: 0 0 2px; font-weight: 600; }
+  p, li { color: var(--text-primary); }
+  .sub { color: var(--text-secondary); margin: 0; }
+  .muted { color: var(--text-secondary); font-size: 14px; }
+  button.theme {
+    font: inherit; font-size: 13px; color: var(--text-secondary); background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer; white-space: nowrap;
+  }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 28px; }
+  .tile .label { color: var(--text-secondary); font-size: 13px; }
+  .tile .value { font-size: 28px; font-weight: 600; line-height: 1.2; }
+  .tldr li { margin: 6px 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  .steps li { counter-increment: s; position: relative; padding-left: 34px; margin: 10px 0; }
+  .steps li::before {
+    content: counter(s); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--code-bg); color: var(--text-secondary); font-size: 12px; font-weight: 600;
+    display: grid; place-items: center;
+  }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow-x: auto; margin: 10px 0 0; line-height: 1.5; }
+  pre .bug { color: var(--bad); font-weight: 600; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 4px 0 14px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .chart .note { color: var(--text-secondary); font-size: 13px; margin: 2px 0 8px; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .tick { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .rowlabel { fill: var(--text-primary); font-size: 12.5px; }
+  .vlabel { fill: var(--text-primary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .hit { fill: transparent; cursor: default; }
+  .hit:hover + .bar, .bar.hover { opacity: .82; }
+  #tip {
+    position: fixed; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .08s;
+    background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45;
+  }
+  #tip b { font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 12.5px; }
+  table.spec td { text-align: left; font-variant-numeric: normal; }
+  table.spec td:first-child { color: var(--text-secondary); width: 34%; white-space: nowrap; }
+  .ok { color: var(--good); font-weight: 600; }
+  .ko { color: var(--bad); font-weight: 600; }
+  .callout { border-left: 3px solid var(--axis); padding: 2px 0 2px 14px; margin: 14px 0; }
+  @media (max-width: 760px) {
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+    .grid2, .charts { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+<p class="muted" style="margin:0 0 18px"><a href="../" style="color:inherit">← Home</a></p>
+
+<header>
+  <div>
+    <h1>Same ticket, seven models</h1>
+    <p class="sub">A small benchmark of Claude models against a locally hosted model on a realistic Go bug-fix ticket: cost, time and quality of the result. December 2026.</p>
+  </div>
+  <button class="theme" id="themeBtn" type="button">Toggle dark mode</button>
+</header>
+
+<div class="tiles">
+  <div class="card tile"><div class="label">Models compared</div><div class="value">7</div></div>
+  <div class="card tile"><div class="label">Benchmark runs</div><div class="value" id="tileRuns">40</div></div>
+  <div class="card tile"><div class="label">Hidden grading tests per run</div><div class="value">10</div></div>
+  <div class="card tile"><div class="label">Cheapest solve per run</div><div class="value">$0.01</div></div>
+</div>
+
+<h2>TL;DR</h2>
+<div class="card">
+  <ul class="tldr">
+    <li><b>Current Claude models all solved it, every time.</b> Haiku 5.5, Sonnet 5.5 and Opus 5.5 found both planted root causes in every run (24/24).</li>
+    <li><b>Older models fixed only half of it.</b> Sonnet 4.5 (0/5) and Haiku 4.5 (3/5) fixed the off-by-one but kept missing the timezone half of the bug.</li>
+    <li><b>The local model (Qwen 4 35B-A3B) solved it fully in all 5 runs</b>, and wrote the most thorough tests of any model; in one run it even proved its tests fail on the buggy code. That puts it with Sonnet 4.6 and newer on quality, ahead of Sonnet 4.5 and Haiku 4.5.</li>
+    <li><b>The price of local is time and hardware load:</b> ~10 minutes (7–14) and ~50 turns per ticket, versus 43 seconds and 11 turns for Sonnet 5.5. API cost is $0, but the laptop runs near full GPU and high CPU load for the whole run.</li>
+    <li><b>Price per solve differs ~34×</b> between Haiku 5.5 ($0.01) and Opus 5.5 ($0.33), for the same outcome on this task. Sonnet 5.5 was the most efficient overall.</li>
+  </ul>
+</div>
+
+<h2>What we tested</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>The task: a ticket like any other</h3>
+    <p class="muted" style="margin-top:4px">A fake Go microservice (library lending) with the usual layout: <code>entities</code>, <code>dal</code>, <code>usecase</code>, Pub/Sub-style <code>subscriber</code>, HTTP <code>handler</code> and Ginkgo tests. The model gets a ticket written like a front-desk complaint:</p>
+    <p class="callout"><i>"Members see books as overdue a day early. A basic member borrowed on Mar 1 and got an overdue notice on Mar 15 at 10:00. Members in Asia/Pacific seem hit differently."</i></p>
+    <p class="muted">The lending policy is in a doc: 14 days (premium 28), counted in UTC, borrow day = day 0, due 23:59:59 UTC on the last day.</p>
+  </div>
+  <div class="card">
+    <h3>The planted bug has two causes</h3>
+<pre><code>func DueDate(tier Tier, loanedAt time.Time) time.Time {
+    days := loanPeriodDays[tier]
+    // the borrow day counts as the first day of the period
+    lastDay := loanedAt.AddDate(0, 0, <span class="bug">days-1</span>)  <span class="bug">// ① off by one</span>
+    return endOfDay(lastDay)          <span class="bug">// ② never converted to UTC</span>
+}</code></pre>
+    <p class="muted">① is obvious from the ticket. ② is only hinted at ("Asia/Pacific"). The misleading comment is deliberate: does the model trust the comment or the policy doc?</p>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>How a run works</h3>
+  <ol class="steps">
+    <li>Fresh copy of the service in a temp git repo, with the bug planted.</li>
+    <li>The model works headless in the <b>same agent harness for every model</b> (Claude Code, <code>claude -p</code>). Personal config, memory and hooks are off. It may read and edit files and run <code>go</code> and <code>git</code>.</li>
+    <li>Afterwards the test folder is reset (no "fixing" the tests), and <b>10 hidden tests</b> the model never saw are added: both tiers, midnight edges, month end, leap day, two timezones, end-to-end overdue notification.</li>
+    <li>We record: hidden tests passed, build/vet, wall time, turns, tokens, and cost at list price.</li>
+  </ol>
+  <p class="muted">Grading tells partial fixes apart: untouched code passes 1/10 hidden tests, fixing only the off-by-one gives 8/10, the full fix 10/10.</p>
+</div>
+
+<h2>Test setup</h2>
+<div class="grid2">
+  <div class="card">
+    <h3><i class="swatch" style="background:var(--series-local);margin-right:6px"></i>Local model</h3>
+    <p style="margin:6px 0 10px"><b>Qwen 4 35B-A3B</b>, a mixture-of-experts model (35B parameters, ~3B active per token), served locally with Strata and driven through the same agent harness as the Claude models.</p>
+    <table class="spec">
+      <tbody>
+        <tr><td>Machine</td><td><a href="https://www.acer.com/hu-hu/predator/laptops/helios/helios-18-ai" target="_blank" rel="noopener" style="color:inherit">Acer Predator Helios 18 AI</a></td></tr>
+        <tr><td>GPU</td><td>NVIDIA GeForce RTX 5080 (laptop)</td></tr>
+        <tr><td>CPU</td><td>Intel Core Ultra 9 280HX Plus</td></tr>
+        <tr><td>Memory</td><td>96 GB RAM</td></tr>
+        <tr><td>OS</td><td>Windows</td></tr>
+        <tr><td>Generation speed</td><td>~40 tokens/s</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h3><i class="swatch" style="background:var(--series-cloud);margin-right:6px"></i>Claude models</h3>
+    <p style="margin:6px 0 10px">Six models from three generations, called through the Anthropic API, with the same harness, tools and prompt.</p>
+    <table class="spec">
+      <tbody>
+        <tr><td>Older</td><td>Haiku 4.5, Sonnet 4.5, Sonnet 4.6</td></tr>
+        <tr><td>Current</td><td>Haiku 5.5, Sonnet 5.5, Opus 5.5 (1M context)</td></tr>
+        <tr><td>Machine</td><td>Mac (runs the harness and tests only; inference is in the cloud)</td></tr>
+        <tr><td>Runs</td><td>5–10 per model</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h2>Results</h2>
+<div class="legend" aria-hidden="true">
+  <span><i class="swatch" style="background:var(--series-cloud)"></i>Claude via API (Mac)</span>
+  <span><i class="swatch" style="background:var(--series-local)"></i>Local model, self-hosted (Windows laptop)</span>
+</div>
+<div class="charts">
+  <div class="card chart"><h3>Hidden tests passed</h3><p class="note">Average across runs. 100% means both root causes fixed.</p><div id="c-hidden"></div></div>
+  <div class="card chart"><h3>Cost per run</h3><p class="note">USD at Anthropic list prices. Local model: no API cost.</p><div id="c-cost"></div></div>
+  <div class="card chart"><h3>Wall time per run</h3><p class="note">Seconds, end to end. Different machines, so compare loosely.</p><div id="c-wall"></div></div>
+  <div class="card chart"><h3>Agent turns per run</h3><p class="note">Tool-call round trips. Fewer turns usually means a more direct path.</p><div id="c-turns"></div></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>All numbers</h3>
+  <p class="muted" style="margin:2px 0 10px">Averages per model. "Solved" = all 10 hidden tests passed.</p>
+  <div style="overflow-x:auto"><table id="tbl"></table></div>
+</div>
+
+<h2>What it means</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>Where the local model sits</h3>
+    <p>On <b>outcome</b>, Qwen 4 35B-A3B landed with Sonnet 4.6 and the current Claude models: both causes found, a clean minimal fix, and the most thorough test file of all runs. On <b>efficiency</b> it ranks last: the most turns (~50) and the most output tokens (~23k) of any model, and at ~40 tokens/s that turns into ~10 minutes per ticket.</p>
+    <p class="muted">For occasional work where nobody is waiting (a one-off batch, privacy-sensitive code), that trade can make sense. For interactive day-to-day work the latency hurts, and as a 24/7 setup the hardware load becomes the real cost (see below).</p>
+  </div>
+  <div class="card">
+    <h3>Caveats</h3>
+    <ul class="muted" style="padding-left:18px;margin:6px 0 0">
+      <li><b>One task, and an easy one</b> for current models: three of them score 100%, so it can't rank those on quality.</li>
+      <li><b>Small samples:</b> 5 runs for the local model, 5–10 per Claude model.</li>
+      <li>On Windows, a few of the local model's shell commands (mostly file writes, some piped test commands) were blocked by the harness's allowlist. It worked around them, but this cost it some turns.</li>
+      <li>Claude ran on a Mac via the API, the local model on a Windows laptop, so wall times aren't apples to apples.</li>
+      <li>Cost is computed from tokens × list price. Actual billing can differ, e.g. through prompt-caching discounts.</li>
+      <li>Electricity and hardware wear aren't in the cost numbers. The load figures below were observed during the runs, not logged.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>The hidden cost of running locally</h2>
+<div class="card">
+  <p style="margin-top:0">"$0 per run" leaves out what the machine goes through. The five local runs took <b>~51 minutes of compute in total</b> (about 10 minutes each), and for that whole time the laptop ran at <b>close to 100% GPU</b> with <b>high CPU load</b>. For comparison, a typical gaming session on the same laptop sits at around <b>15–20% GPU</b>.</p>
+  <p>That is not a problem for occasional use: one ticket now and then is a short burst, comparable to any other heavy workload. Running it <b>around the clock</b> is different. Sustained near-maximum load means constant heat and fan wear, which on a laptop is likely to <b>shorten its lifespan</b>, on top of the electricity bill.</p>
+  <p class="muted" style="margin-bottom:0">Takeaway: on a personal laptop, the local model is a good fit for occasional or privacy-sensitive tasks, not as an always-on replacement for an API model. That job would call for dedicated hardware built for sustained load, which changes the cost picture entirely.</p>
+</div>
+
+<h2>Next</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px">
+    <li><b>Task 02, a harder feature ticket</b> (a book-holds queue touching every layer: priorities, reservation, expiry, HTTP). It has 25 hidden tests, built so typical mistakes cost specific tests (e.g. forgetting reservations: 17/25).</li>
+    <li>More local-model repeats, plus Claude runs on the same Windows machine for a like-for-like baseline.</li>
+    <li>Blind 1–5 review of the diffs, so readability and test quality count too, not just pass/fail.</li>
+  </ul>
+</div>
+
+<p class="muted" style="margin-top:32px">The benchmark harness (fake service, tasks, hidden tests and runner) isn't public yet, to keep the hidden tests hidden. All numbers on this page come from its raw run results.</p>
+</main>
+
+<div id="tip" role="tooltip"></div>
+
+<script>
+// Data: task 01 averages per model from the raw run results.
+const DATA = [
+  { name: "Haiku 4.5",              local: false, n: 5,  solved: 3,  hidden: 92.0,  cost: 0.2008, wall: 132, wallMin: 76,  wallMax: 203, turns: 41.2, outTok: 16216 },
+  { name: "Sonnet 4.5",             local: false, n: 5,  solved: 0,  hidden: 80.0,  cost: 0.2833, wall: 90,  wallMin: 61,  wallMax: 121, turns: 26.6, outTok: 6987 },
+  { name: "Sonnet 4.6",             local: false, n: 5,  solved: 5,  hidden: 100.0, cost: 0.3258, wall: 77,  wallMin: 48,  wallMax: 114, turns: 23.4, outTok: 8253 },
+  { name: "Haiku 5.5",              local: false, n: 9,  solved: 9,  hidden: 100.0, cost: 0.0095, wall: 57,  wallMin: 42,  wallMax: 83,  turns: 20.1, outTok: 10920 },
+  { name: "Sonnet 5.5",             local: false, n: 5,  solved: 5,  hidden: 100.0, cost: 0.1154, wall: 43,  wallMin: 38,  wallMax: 53,  turns: 11.2, outTok: 5767 },
+  { name: "Opus 5.5 (1M ctx)",      local: false, n: 10, solved: 10, hidden: 100.0, cost: 0.3260, wall: 76,  wallMin: 64,  wallMax: 93,  turns: 15.6, outTok: 8088 },
+  { name: "Qwen 4 35B-A3B (local)", local: true,  n: 5,  solved: 5,  hidden: 100.0, cost: 0,      wall: 608, wallMin: 440, wallMax: 853, turns: 50.4, outTok: 22708 },
+];
+
+document.getElementById("tileRuns").textContent = DATA.reduce((a, d) => a + d.n, 0);
+
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const tip = document.getElementById("tip");
+function showTip(evt, html) {
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const pad = 14, r = tip.getBoundingClientRect();
+  let x = evt.clientX + pad, y = evt.clientY + pad;
+  if (x + r.width > innerWidth - 8) x = evt.clientX - r.width - pad;
+  if (y + r.height > innerHeight - 8) y = evt.clientY - r.height - pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.style.opacity = 0; };
+
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+
+// Horizontal bars: one measure, fixed model order, value label at the tip, hover tooltip.
+function barChart(id, key, fmt, opts = {}) {
+  const W = 440, rowH = 30, barH = 18, left = 150, right = 64, top = 6, axisH = 22;
+  const H = top + DATA.length * rowH + axisH;
+  const max = opts.max ?? niceMax(Math.max(...DATA.map(d => d[key])) || 1);
+  const ticks = opts.ticks ?? [0, max / 2, max];
+  const x = v => left + (v / max) * (W - left - right);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria || key });
+
+  for (const t of ticks) {
+    el("line", { x1: x(t), x2: x(t), y1: top, y2: top + DATA.length * rowH, stroke: "var(--grid)", "stroke-width": 1 }, svg);
+    const tx = el("text", { x: x(t), y: H - 6, "text-anchor": "middle", class: "tick" }, svg);
+    tx.textContent = (opts.tickFmt || fmt)(t);
+  }
+  el("line", { x1: left, x2: left, y1: top, y2: top + DATA.length * rowH, stroke: "var(--axis)", "stroke-width": 1 }, svg);
+
+  DATA.forEach((d, i) => {
+    const y = top + i * rowH + (rowH - barH) / 2;
+    const v = d[key];
+    const lab = el("text", { x: left - 10, y: y + barH / 2 + 4, "text-anchor": "end", class: "rowlabel" }, svg);
+    lab.textContent = d.name;
+
+    const w = Math.max(0, x(v) - left);
+    const r = Math.min(4, w);
+    const fill = d.local ? "var(--series-local)" : "var(--series-cloud)";
+    const hit = el("rect", { x: 0, y: top + i * rowH, width: W, height: rowH, class: "hit" }, svg);
+    const bar = el("path", {
+      class: "bar", fill,
+      d: w <= 0 ? "" : `M${left},${y} H${left + w - r} Q${left + w},${y} ${left + w},${y + r} V${y + barH - r} Q${left + w},${y + barH} ${left + w - r},${y + barH} H${left} Z`,
+    }, svg);
+    if (w <= 0) el("line", { x1: left, x2: left + 2, y1: y + barH / 2, y2: y + barH / 2, stroke: fill, "stroke-width": 2 }, svg);
+    const vl = el("text", { x: left + w + 6, y: y + barH / 2 + 4, class: "vlabel" }, svg);
+    vl.textContent = fmt(v);
+
+    const html = `<b>${d.name}</b><br>${opts.label}: ${fmt(v)}` +
+      (key === "wall" && d.n > 1 ? ` <span style="color:var(--text-secondary)">(range ${d.wallMin}–${d.wallMax}s)</span>` : "") +
+      `<br><span style="color:var(--text-secondary)">solved ${d.solved}/${d.n} runs · ${d.turns} turns · ${(d.outTok / 1000).toFixed(1)}k output tokens</span>`;
+    hit.addEventListener("mousemove", e => { bar.classList.add("hover"); showTip(e, html); });
+    hit.addEventListener("mouseleave", () => { bar.classList.remove("hover"); hideTip(); });
+    const t = el("title", {}, hit); t.textContent = `${d.name}: ${fmt(v)}`;
+  });
+  document.getElementById(id).appendChild(svg);
+}
+
+barChart("c-hidden", "hidden", v => `${Math.round(v)}%`, { max: 100, ticks: [0, 50, 100], label: "Hidden tests passed", aria: "Hidden tests passed per model" });
+barChart("c-cost", "cost", v => v === 0 ? "$0" : `$${v < 0.1 ? v.toFixed(3) : v.toFixed(2)}`, { max: 0.4, ticks: [0, 0.2, 0.4], tickFmt: v => `$${v.toFixed(1)}`, label: "Cost per run", aria: "Cost per run per model" });
+barChart("c-wall", "wall", v => `${Math.round(v)}s`, { max: 900, ticks: [0, 300, 600, 900], label: "Wall time", aria: "Wall time per run per model" });
+barChart("c-turns", "turns", v => v.toFixed(0), { max: 60, ticks: [0, 30, 60], label: "Agent turns", aria: "Agent turns per run per model" });
+
+// Table view
+const tbl = document.getElementById("tbl");
+tbl.innerHTML = `<thead><tr><th>Model</th><th>Runs</th><th>Solved</th><th>Hidden tests</th><th>Cost / run</th><th>Wall time</th><th>Turns</th><th>Output tokens</th></tr></thead><tbody>` +
+  DATA.map(d => `<tr><td>${d.name}</td><td>${d.n}</td><td class="${d.solved === d.n ? "ok" : "ko"}">${d.solved}/${d.n}</td>` +
+    `<td>${d.hidden.toFixed(0)}%</td><td>${d.cost === 0 ? "$0" : "$" + d.cost.toFixed(3)}</td>` +
+    `<td>${d.wall}s${d.n > 1 ? ` <span class="muted">(${d.wallMin}–${d.wallMax})</span>` : ""}</td>` +
+    `<td>${d.turns.toFixed(1)}</td><td>${d.outTok.toLocaleString("en-US")}</td></tr>`).join("") + `</tbody>`;
+
+// Theme toggle (wins over the OS setting both ways)
+const btn = document.getElementById("themeBtn");
+btn.addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+});
+</script>
+</body>
+</html>

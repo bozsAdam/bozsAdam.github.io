@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bozsAdam</title>
+<style>
+  :root { color-scheme: light dark; --page: #f9f9f9; --surface: #ffffff; --text: #191919; --muted: #666666; --border: rgba(11,11,11,0.10); }
+  @media (prefers-color-scheme: dark) { :root { --page: #0b0b0b; --surface: #191919; --text: #efefef; --muted: #9c9c9c; --border: rgba(255,255,255,0.10); } }
+  body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 24px; }
+  h1 { font-size: 28px; margin: 0 0 4px; font-weight: 650; }
+  .muted { color: var(--muted); }
+  h2 { font-size: 15px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 40px 0 12px; }
+  a.card { display: block; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+  a.card:hover { border-color: var(--muted); }
+  a.card h3 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+  a.card p { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>bozsAdam</h1>
+  <p class="muted">Notes and small experiments.</p>
+
+  <h2>Experiments</h2>
+  <a class="card" href="llm-bench/">
+    <h3>Same ticket, seven models</h3>
+    <p class="muted">A small coding-agent benchmark: six Claude models and a locally hosted model on the same Go bug-fix ticket, compared on cost, time and quality. December 2026.</p>
+  </a>
+</main>
+</body>
+</html>
