@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luna</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #2a2238; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; image-rendering: pixelated; }
+  #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: #2a2238; color: #f8e8cc; font: 16px monospace; text-align: center; padding: 20px; }
+  #load b { color: #ffb347; font-size: 48px; letter-spacing: 8px; }
+  #bar { width: 240px; height: 14px; border: 3px solid #ffb347; } #fill { width: 0; height: 100%; background: #6f9a78; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="load"><b>LUNA</b><div id="bar"><div id="fill"></div></div><span id="text">Waking the cat...</span></div>
+<script src="Build/luna.loader.js"></script>
+<script>
+  // Browsers sometimes refuse to hold the mouse, for example right after Esc. That is fine: the next click tries again.
+  (function (c) {
+    var ask = c.requestPointerLock;
+    c.requestPointerLock = function (o) { var p = ask.call(c, o); return p && p.catch ? p.catch(function () {}) : p; };
+  })(document.getElementById("unity-canvas"));
+  createUnityInstance(document.getElementById("unity-canvas"), {
+    dataUrl: "Build/luna.data.unityweb",
+    frameworkUrl: "Build/luna.framework.js.unityweb",
+    codeUrl: "Build/luna.wasm.unityweb",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "DefaultCompany",
+    productName: "Luna",
+    productVersion: "0.1.0",
+    devicePixelRatio: 1
+  }, function (p) { document.getElementById("fill").style.width = 100 * p + "%"; })
+  .then(function (u) { window.luna = u; document.getElementById("load").remove(); document.getElementById("unity-canvas").focus(); })
+  .catch(function (m) { document.getElementById("text").textContent = "Sorry, this browser could not start the game: " + m; });
+</script>
+</body>
+</html>
